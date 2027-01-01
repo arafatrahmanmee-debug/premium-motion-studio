@@ -1,0 +1,47 @@
+name: Render with Remotion (Optional)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: remotion-render-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: remotion/package-lock.json
+
+      - name: Install Remotion dependencies
+        working-directory: remotion
+        run: npm install
+
+      - name: Render sample composition
+        working-directory: remotion
+        run: npm run render:sample
+
+      - name: Verify output
+        run: |
+          test -s remotion/out/studio-intro.mp4
+          ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1 remotion/out/studio-intro.mp4
+
+      - name: Upload MP4
+        uses: actions/upload-artifact@v4
+        with:
+          name: premium-motion-remotion-sample
+          path: remotion/out/studio-intro.mp4
+          if-no-files-found: error
+          retention-days: 7
