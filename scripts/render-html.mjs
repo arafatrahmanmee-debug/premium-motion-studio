@@ -20,7 +20,7 @@ if(spawnSync("ffmpeg",["-version"],{stdio:"ignore"}).status!==0)throw new Error(
 const root=dirname(html),mime={".html":"text/html",".js":"text/javascript",".css":"text/css",".json":"application/json",".png":"image/png",".jpg":"image/jpeg",".jpeg":"image/jpeg",".webp":"image/webp",".svg":"image/svg+xml",".ttf":"font/ttf"};
 const server=createServer(async(req,res)=>{
  try{
-  const pathname=decodeURIComponent(new URL(req.url,"http://localhost").pathname).replace(/^\/+ /,"");
+  const pathname=decodeURIComponent(new URL(req.url,"http://localhost").pathname).replace(/^\/+/, "");
   const target=resolve(root,pathname||basename(html));
   if(target!==root&&!target.startsWith(root+sep)){res.writeHead(403);res.end();return}
   const body=await readFile(target);res.writeHead(200,{"content-type":mime[extname(target).toLowerCase()]||"application/octet-stream"});res.end(body);
