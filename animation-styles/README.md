@@ -1,19 +1,7 @@
-# Primary Animation Skill Pack
+# Animation Skill Pack location
 
-This folder is reserved for the user's supplied **animation-styles** Skill Pack.
+The original Skill Pack is expected at `skill/animation-styles/`.
 
-## Required layout
+Upload the supplied archive as `skill/animation-styles.zip` in the GitHub repository. The primary Actions workflow extracts it into the correct folder automatically.
 
-Extract the supplied `animation-styles.zip` archive and place its contents here so the following paths exist:
-
-- `animation-styles/SKILL.md`
-- `animation-styles/scripts/render.mjs`
-- `animation-styles/scripts/check.mjs`
-- `animation-styles/references/player-template.html`
-- `animation-styles/references/lib/fxkit.js`
-- `animation-styles/references/fonts/NotoSansBengali-Regular.ttf`
-- `animation-styles/references/fonts/NotoSansBengali-Bold.ttf`
-
-Do not rename the internal folders. The render workflow expects this exact structure.
-
-The Skill Pack is the primary engine. Remotion is an optional, separate engine and does not replace these files.
+This directory is only a legacy placeholder; do not upload the Skill Pack here.
