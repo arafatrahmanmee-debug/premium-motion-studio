@@ -1,94 +1,154 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Reference Style — Premium Kinetic Motion</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Time — Editorial Motion Recreation</title>
 <style>
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#f7f6f2}
-canvas{display:block;width:1920px;height:1080px}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#fff}
+canvas{display:block;width:720px;height:1280px}
 </style>
 </head>
 <body>
-<canvas id="stage" width="1920" height="1080"></canvas>
+<canvas id="stage" width="720" height="1280"></canvas>
 <script>
-const CONFIG={width:1920,height:1080,fps:30,duration:12,background:"#f7f6f2"};
+const CONFIG={width:720,height:1280,fps:30,duration:12.833,background:"#ffffff"};
 const canvas=document.getElementById("stage"),ctx=canvas.getContext("2d");
-const W=CONFIG.width,H=CONFIG.height,ORANGE="#ff5a1f",INK="#141414",MUTED="#77746f";
-const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
-const smooth=v=>{v=clamp(v);return v*v*(3-2*v)};
-const out=v=>1-Math.pow(1-clamp(v),3);
-const mix=(a,b,t)=>a+(b-a)*t;
-function rr(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r)}
-function text(s,x,y,size,weight="700",color=INK,align="left",tracking=0){
- ctx.save();ctx.font=weight+" "+size+"px Arial, Helvetica, sans-serif";ctx.fillStyle=color;ctx.textAlign=align;ctx.textBaseline="middle";
- if(!tracking)ctx.fillText(s,x,y);else{const chars=[...s],width=ctx.measureText(s).width+tracking*(chars.length-1);let xx=align==="center"?x-width/2:align==="right"?x-width:x;for(const c of chars){ctx.fillText(c,xx,y);xx+=ctx.measureText(c).width+tracking}}
+const W=720,H=1280,BLACK="#171717",GREY="#a5a3a5",ORANGE="#f2ad43",YELLOW="#ffd95b";
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const sm=x=>{x=clamp(x);return x*x*(3-2*x)};
+const out=x=>1-Math.pow(1-clamp(x),3);
+const mix=(a,b,p)=>a+(b-a)*p;
+function font(size,weight=500,serif=false){ctx.font=weight+" "+size+"px "+(serif?"Georgia, 'Times New Roman', serif":"Arial, Helvetica, sans-serif")}
+function txt(s,x,y,size,weight=500,color=BLACK,align="left",serif=false,italic=false){
+ ctx.save();font(size,weight,serif);ctx.fillStyle=color;ctx.textAlign=align;ctx.textBaseline="middle";if(italic)ctx.font+=" italic";ctx.fillText(s,x,y);ctx.restore();
+}
+function fadeText(s,x,y,size,p,opts={}){ctx.save();ctx.globalAlpha=clamp(p);ctx.translate((1-clamp(p))*(opts.dx||0),(1-clamp(p))*(opts.dy||0));txt(s,x,y,size,opts.weight||500,opts.color||BLACK,opts.align||"left",!!opts.serif,!!opts.italic);ctx.restore()}
+function bg(){ctx.fillStyle="#fff";ctx.fillRect(0,0,W,H)}
+function drawClock(t){
+ // Oversized editorial clock dial enters from the upper-left, matching the reference's cropped composition.
+ const p=out((t-.0)/.8),cx=45,cy=330,r=350;
+ ctx.save();ctx.globalAlpha=p;ctx.translate(cx,cy);ctx.rotate(-.10+sm(t/2)*.04);
+ ctx.beginPath();ctx.arc(0,0,r,Math.PI*1.08,Math.PI*1.93);ctx.strokeStyle="#6f8da5";ctx.lineWidth=3;ctx.stroke();
+ for(let i=0;i<=28;i++){
+  const a=Math.PI*1.08+(Math.PI*.85)*i/28;
+  const major=i%4===0,ri=r-(major?26:14),ro=r+2;
+  ctx.strokeStyle=major?"#6f8da5":"#d9e0e4";ctx.lineWidth=major?2:1;
+  ctx.beginPath();ctx.moveTo(Math.cos(a)*ri,Math.sin(a)*ri);ctx.lineTo(Math.cos(a)*ro,Math.sin(a)*ro);ctx.stroke();
+  if(major){ctx.fillStyle="#6f8da5";ctx.beginPath();ctx.arc(Math.cos(a)*r,Math.sin(a)*r,3,0,Math.PI*2);ctx.fill()}
+ }
+ // Decorative ornate hand
+ function hand(angle,len,width){ctx.save();ctx.rotate(angle);ctx.fillStyle=BLACK;ctx.beginPath();ctx.moveTo(-width/2,12);ctx.lineTo(-width*.28,-len*.82);ctx.quadraticCurveTo(0,-len-12,width*.28,-len*.82);ctx.lineTo(width/2,12);ctx.closePath();ctx.fill();ctx.restore()}
+ hand(-.36,290,7);hand(1.0,205,4);
+ ctx.fillStyle=ORANGE;ctx.beginPath();ctx.arc(0,0,9,0,Math.PI*2);ctx.fill();ctx.strokeStyle=BLACK;ctx.lineWidth=2;ctx.stroke();
  ctx.restore();
 }
-function line(x1,y1,x2,y2,p,color=INK,width=2){ctx.save();ctx.strokeStyle=color;ctx.lineWidth=width;ctx.lineCap="round";ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(mix(x1,x2,p),mix(y1,y2,p));ctx.stroke();ctx.restore()}
-function drawHourglass(t,cx,cy,scale=1){
- const enter=out((t-.25)/.8),turn=t*.28;
- ctx.save();ctx.translate(cx,cy);ctx.scale(scale*enter,scale*enter);
- // Ground shadow
- const sh=ctx.createRadialGradient(0,235,5,0,235,230);sh.addColorStop(0,"rgba(0,0,0,.18)");sh.addColorStop(1,"rgba(0,0,0,0)");
- ctx.fillStyle=sh;ctx.beginPath();ctx.ellipse(0,235,230,42,0,0,Math.PI*2);ctx.fill();
- // Floating orbit ellipse
- ctx.save();ctx.rotate(-.19+Math.sin(t*.35)*.08);ctx.strokeStyle="rgba(20,20,20,.16)";ctx.lineWidth=2;ctx.setLineDash([8,12]);ctx.beginPath();ctx.ellipse(0,0,285,205,0,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);
- const dotA=t*.75;ctx.fillStyle=ORANGE;ctx.beginPath();ctx.arc(Math.cos(dotA)*285,Math.sin(dotA)*205,7,0,Math.PI*2);ctx.fill();ctx.restore();
- // Glass hourglass body
- const glass=ctx.createLinearGradient(-130,-210,130,210);glass.addColorStop(0,"rgba(255,255,255,.92)");glass.addColorStop(.35,"rgba(222,226,225,.42)");glass.addColorStop(.7,"rgba(255,255,255,.18)");glass.addColorStop(1,"rgba(200,205,205,.68)");
- ctx.fillStyle=glass;ctx.strokeStyle="rgba(30,35,35,.65)";ctx.lineWidth=4;
- ctx.beginPath();ctx.moveTo(-125,-205);ctx.bezierCurveTo(-135,-90,-35,-45,-10,-8);ctx.bezierCurveTo(-1,5,-1,16,-10,28);ctx.bezierCurveTo(-35,65,-135,110,-125,205);ctx.lineTo(125,205);ctx.bezierCurveTo(135,110,35,65,10,28);ctx.bezierCurveTo(1,16,1,5,10,-8);ctx.bezierCurveTo(35,-45,135,-90,125,-205);ctx.closePath();ctx.fill();ctx.stroke();
- // Top and bottom rims
- for(const y of [-205,205]){ctx.fillStyle="#f9f9f7";ctx.strokeStyle=INK;ctx.lineWidth=4;rr(-132,y-12,264,24,8);ctx.fill();ctx.stroke();ctx.fillStyle="rgba(0,0,0,.06)";rr(-122,y-5,244,7,3);ctx.fill()}
- // Sand in upper chamber
- const flow=smooth((t-1.1)/4.6),sandTop=ctx.createLinearGradient(0,-175,0,8);sandTop.addColorStop(0,"#ffb36e");sandTop.addColorStop(1,ORANGE);
- ctx.save();ctx.beginPath();ctx.moveTo(-116,-174);ctx.bezierCurveTo(-110,-75,-22,-37,-8,-8);ctx.lineTo(8,-8);ctx.bezierCurveTo(22,-37,110,-75,116,-174);ctx.closePath();ctx.clip();
- ctx.fillStyle=sandTop;ctx.beginPath();ctx.moveTo(-116,-174);ctx.lineTo(116,-174);ctx.lineTo(116,mix(-170,-30,flow));ctx.quadraticCurveTo(0,mix(-140,-18,flow),-116,mix(-170,-30,flow));ctx.closePath();ctx.fill();ctx.restore();
- // Sand pile in lower chamber
- ctx.save();ctx.beginPath();ctx.moveTo(-116,174);ctx.bezierCurveTo(-110,85,-22,43,-8,12);ctx.lineTo(8,12);ctx.bezierCurveTo(22,43,110,85,116,174);ctx.closePath();ctx.clip();
- ctx.fillStyle=ORANGE;ctx.beginPath();ctx.moveTo(-120,205);ctx.lineTo(120,205);ctx.lineTo(120,mix(195,100,flow));ctx.quadraticCurveTo(0,mix(205,60,flow),-120,mix(195,100,flow));ctx.closePath();ctx.fill();ctx.restore();
- // Falling grains
- for(let i=0;i<24;i++){const phase=(t*1.2+i*.083)%1;const y=mix(-12,150,phase);const x=Math.sin(i*12.7+t*2)*5;ctx.globalAlpha=.85;ctx.fillStyle=i%3===0?"#ffb56f":ORANGE;ctx.beginPath();ctx.arc(x,y,2+(i%3)*.45,0,Math.PI*2);ctx.fill()}
- // Glass highlights
- ctx.strokeStyle="rgba(255,255,255,.9)";ctx.lineWidth=8;ctx.beginPath();ctx.moveTo(-102,-185);ctx.bezierCurveTo(-102,-95,-28,-48,-15,-18);ctx.stroke();
- ctx.strokeStyle="rgba(255,255,255,.6)";ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(102,65);ctx.bezierCurveTo(78,112,104,155,100,184);ctx.stroke();
+function drawHourglass(t){
+ const p=out((t-1.0)/.8),x=468,y=286;
+ ctx.save();ctx.globalAlpha=p;ctx.translate(x,y);ctx.rotate(-.06+Math.sin(t*.5)*.025);ctx.scale(.9,.9);
+ // soft photographic-style shadow
+ const sh=ctx.createRadialGradient(0,145,5,0,145,120);sh.addColorStop(0,"rgba(0,0,0,.19)");sh.addColorStop(1,"rgba(0,0,0,0)");ctx.fillStyle=sh;ctx.beginPath();ctx.ellipse(0,145,115,25,0,0,Math.PI*2);ctx.fill();
+ // turned wood caps
+ const wood=ctx.createLinearGradient(-65,0,65,0);wood.addColorStop(0,"#5b3519");wood.addColorStop(.18,"#c68a4b");wood.addColorStop(.48,"#f0d09a");wood.addColorStop(.78,"#95602e");wood.addColorStop(1,"#452716");
+ for(const yy of [-145,145]){
+  ctx.fillStyle=wood;ctx.strokeStyle="#5b3a20";ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(-57,yy-12);ctx.quadraticCurveTo(-68,yy-3,-58,yy+10);ctx.quadraticCurveTo(0,yy+22,58,yy+10);ctx.quadraticCurveTo(68,yy,57,yy-12);ctx.quadraticCurveTo(0,yy-23,-57,yy-12);ctx.fill();ctx.stroke();
+  ctx.strokeStyle="rgba(255,236,192,.8)";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-48,yy-6);ctx.quadraticCurveTo(0,yy+3,48,yy-6);ctx.stroke();
+ }
+ // glass silhouette
+ ctx.beginPath();ctx.moveTo(-53,-137);ctx.bezierCurveTo(-58,-65,-12,-31,-5,-7);ctx.quadraticCurveTo(0,0,5,-7);ctx.bezierCurveTo(12,-31,58,-65,53,-137);ctx.lineTo(48,-137);ctx.bezierCurveTo(44,-68,7,-35,0,-13);ctx.bezierCurveTo(-7,-35,-44,-68,-48,-137);ctx.closePath();
+ const glass=ctx.createLinearGradient(-60,0,60,0);glass.addColorStop(0,"rgba(133,144,151,.25)");glass.addColorStop(.22,"rgba(255,255,255,.9)");glass.addColorStop(.5,"rgba(208,220,224,.45)");glass.addColorStop(.8,"rgba(255,255,255,.85)");glass.addColorStop(1,"rgba(110,120,130,.22)");ctx.fillStyle=glass;ctx.fill();ctx.strokeStyle="rgba(91,91,91,.5)";ctx.lineWidth=2;ctx.stroke();
+ // sand in upper and lower bulbs
+ const pour=sm((t-1.8)/3.3);
+ ctx.save();ctx.beginPath();ctx.moveTo(-47,-132);ctx.bezierCurveTo(-43,-65,-8,-37,0,-12);ctx.bezierCurveTo(8,-37,43,-65,47,-132);ctx.closePath();ctx.clip();
+ ctx.fillStyle="#b8a58d";ctx.beginPath();ctx.moveTo(-50,-130);ctx.lineTo(50,-130);ctx.lineTo(50,mix(-120,-48,pour));ctx.quadraticCurveTo(0,mix(-110,-36,pour),-50,mix(-120,-48,pour));ctx.closePath();ctx.fill();ctx.restore();
+ ctx.save();ctx.beginPath();ctx.moveTo(-47,132);ctx.bezierCurveTo(-43,65,-8,37,0,12);ctx.bezierCurveTo(8,37,43,65,47,132);ctx.closePath();ctx.clip();
+ ctx.fillStyle="#a99a86";ctx.beginPath();ctx.moveTo(-50,140);ctx.lineTo(50,140);ctx.lineTo(50,mix(132,72,pour));ctx.quadraticCurveTo(0,mix(140,45,pour),-50,mix(132,72,pour));ctx.closePath();ctx.fill();ctx.restore();
+ // thin glass glints
+ ctx.strokeStyle="rgba(255,255,255,.95)";ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(-43,-118);ctx.bezierCurveTo(-40,-70,-14,-45,-7,-25);ctx.stroke();
+ ctx.strokeStyle="rgba(255,255,255,.65)";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(44,40);ctx.bezierCurveTo(36,75,45,100,42,122);ctx.stroke();
+ ctx.restore();
+}
+function drawRoad(t){
+ const p=out((t-3.05)/1.0);
+ ctx.save();ctx.globalAlpha=p;
+ ctx.lineCap="round";ctx.lineJoin="round";
+ // ribbon-like winding road sweeps up from the bottom-left
+ ctx.beginPath();ctx.moveTo(-55,1250);ctx.bezierCurveTo(75,1120,120,1050,73,958);ctx.bezierCurveTo(20,855,112,775,235,720);
+ ctx.strokeStyle="#a7a5a8";ctx.lineWidth=56;ctx.stroke();
+ ctx.beginPath();ctx.moveTo(-55,1250);ctx.bezierCurveTo(75,1120,120,1050,73,958);ctx.bezierCurveTo(20,855,112,775,235,720);
+ ctx.strokeStyle="#fff";ctx.lineWidth=2;ctx.setLineDash([16,15]);ctx.stroke();ctx.setLineDash([]);
+ ctx.restore();
+}
+function glowWord(s,x,y,t,delay){
+ const p=out((t-delay)/.35);ctx.save();ctx.globalAlpha=p;
+ const g=ctx.createRadialGradient(x,y,0,x,y,70);g.addColorStop(0,"rgba(255,207,79,.22)");g.addColorStop(1,"rgba(255,207,79,0)");ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,70,0,Math.PI*2);ctx.fill();
+ txt(s,x,y,15,500,"#eaa900","center");ctx.restore();
+}
+function highlightLine(t){
+ const p=out((t-9.7)/.5);ctx.save();ctx.globalAlpha=p;
+ const s1="They spend it on ",s2="what matters.";
+ font(12,500);const w1=ctx.measureText(s1).width,w2=ctx.measureText(s2).width,total=w1+w2,x=(W-total)/2,y=900;
+ txt(s1,x,y,12,500,BLACK);const q=sm((t-10.35)/.45);
+ ctx.fillStyle="#ffe36a";ctx.fillRect(x+w1-1,y-8,w2+3,17);
+ txt(s2,x+w1,y,12,700,BLACK);
  ctx.restore();
 }
 function draw(t){
- ctx.clearRect(0,0,W,H);ctx.fillStyle="#f7f6f2";ctx.fillRect(0,0,W,H);
- // Quiet editorial grid and paper grain
- ctx.save();ctx.globalAlpha=.07;ctx.strokeStyle="#777";ctx.lineWidth=1;
- for(let x=80;x<W;x+=80){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke()}
- ctx.restore();
- // Header
- text("MOTION STUDY  /  001",110,78,18,"700",MUTED,"left",3);
- text("TIME IS",110,250,116,"800",INK);
- const a=out((t-.35)/.65);ctx.save();ctx.globalAlpha=a;ctx.translate((1-a)*100,0);text("A MATERIAL.",110,380,116,"800",INK);ctx.restore();
- // Orange underline wipe
- ctx.fillStyle=ORANGE;rr(115,458,500*smooth((t-.8)/.7),10,5);ctx.fill();
- // Side caption
- const cap=out((t-1.1)/.7);ctx.globalAlpha=cap;text("EVERY SECOND",118,535,23,"700",ORANGE,"left",4);text("HAS A SHAPE.",118,574,23,"700",INK,"left",3);ctx.globalAlpha=1;
- // Hourglass hero, right
- drawHourglass(t,1355,500,1.02);
- // Annotation leaders
- const q=out((t-2.1)/.6);ctx.globalAlpha=q;ctx.strokeStyle=INK;ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(1490,280);ctx.lineTo(1650,190);ctx.lineTo(1760,190);ctx.stroke();ctx.fillStyle=ORANGE;ctx.beginPath();ctx.arc(1490,280,5,0,Math.PI*2);ctx.fill();text("FORM",1770,190,16,"700",MUTED,"left",3);
- ctx.beginPath();ctx.moveTo(1355,500);ctx.lineTo(1640,520);ctx.lineTo(1760,520);ctx.stroke();ctx.fillStyle=ORANGE;ctx.beginPath();ctx.arc(1355,500,5,0,Math.PI*2);ctx.fill();text("MOTION",1770,520,16,"700",MUTED,"left",3);ctx.globalAlpha=1;
- // Kinetic word sequence
- const words=[{s:"FOCUS.",at:4.3,x:110,c:INK},{s:"FLOW.",at:5.7,x:420,c:ORANGE},{s:"FORWARD.",at:7.1,x:700,c:INK}];
- for(const w of words){const p=out((t-w.at)/.55);ctx.save();ctx.globalAlpha=p;ctx.translate(0,(1-p)*32);text(w.s,w.x,760,58,"800",w.c);ctx.restore()}
- // Timeline motif
- const p=smooth((t-2.8)/8.5),x0=110,x1=1810,y=890;
- ctx.strokeStyle="rgba(20,20,20,.18)";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x0,y);ctx.lineTo(x1,y);ctx.stroke();
- ctx.strokeStyle=ORANGE;ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(x0,y);ctx.lineTo(mix(x0,x1,p),y);ctx.stroke();
- for(let i=0;i<9;i++){const x=mix(x0,x1,i/8);ctx.fillStyle=i/8<=p?ORANGE:"#c9c6c0";ctx.beginPath();ctx.arc(x,y,5,0,Math.PI*2);ctx.fill()}
- text("IDEA",110,935,15,"700",MUTED,"left",2);text("DESIGN",535,935,15,"700",MUTED,"center",2);text("MOTION",960,935,15,"700",MUTED,"center",2);text("IMPACT",1810,935,15,"700",MUTED,"right",2);
- // Footer
- ctx.fillStyle="#dedbd5";ctx.fillRect(110,1000,1700,1);text("PREMIUM KINETIC TYPOGRAPHY  +  MINIMAL MOTION",110,1032,14,"700",MUTED,"left",2);text(String(Math.floor(t*30)).padStart(3,"0")+" / 360",1810,1032,14,"700",MUTED,"right",2);
+ bg();
+ // First scene: clock face and concise statement
+ if(t<3.4){
+  drawClock(t);
+  fadeText("Time",48,285,26,out((t-.15)/.5),{color:"#666",weight:500});
+  const q=out((t-.65)/.6);
+  fadeText("Time",238,302,19,q,{weight:700});
+  fadeText("is expensive",238,323,19,q,{color:ORANGE,serif:true});
+  fadeText("Time is limited. Spend it wisely.",238,346,5,q,{color:"#777",weight:400});
+  drawHourglass(t);
+  const e=out((t-1.7)/.5);
+  fadeText("Every",486,250,18,e,{serif:true,italic:true,weight:500});
+  fadeText("second",486,269,18,e,{serif:true,italic:true,weight:500});
+  fadeText("you",486,288,18,e,{serif:true,italic:true,weight:500});
+  fadeText("spend",486,309,38,e,{serif:true,italic:true,weight:500,color:ORANGE});
+ }
+ // Scene 2: road and sentence fragment
+ if(t>=3.0&&t<7.65){
+  drawRoad(t);
+  const q=out((t-3.15)/.55);
+  fadeText("becomes part",8,465,17,q,{weight:700});
+  fadeText("of your life.",8,489,17,q,{weight:700});
+  // text clears softly as the road passes
+  const fade=1-sm((t-6.85)/.7);
+  ctx.save();ctx.globalAlpha=clamp(fade)*.28;ctx.fillStyle="#fff";ctx.fillRect(0,400,720,180);ctx.restore();
+ }
+ // Scene 3: isolated golden words on white, then a centered sentence
+ if(t>=7.55&&t<9.65){
+  glowWord("happiest",242,465,t,7.65);
+  glowWord("don't",474,465,t,8.2);
+  glowWord("more",250,610,t,8.65);
+  glowWord("time.",480,610,t,9.05);
+ }
+ if(t>=9.55){
+  const p=out((t-9.55)/.5);
+  fadeText("They spend it on",360,865,12,p,{align:"center",weight:500});
+  highlightLine(t);
+ }
+ // Closing statement
+ if(t>=11.25){
+  const p=out((t-11.25)/.45);
+  ctx.save();ctx.globalAlpha=p;
+  txt("Time isn't money.",360,980,13,500,"#a6a6a6","center");
+  txt("It's life",360,980,16,700,BLACK,"center");
+  const ep=sm((t-11.7)/.5);
+  ctx.strokeStyle="#efb62f";ctx.lineWidth=1.6;ctx.beginPath();ctx.ellipse(400,980,48*ep,17*ep,-.06,0,Math.PI*2);ctx.stroke();
+  ctx.restore();
+ }
+ // tiny creator-style handle intentionally replaced with neutral project mark
+ if(t>=12.05){
+  const p=out((t-12.05)/.25);ctx.save();ctx.globalAlpha=p;txt("PREMIUM MOTION STUDY",360,1195,5,600,"#444","center");ctx.restore();
+ }
 }
 window.renderFrame=f=>draw(clamp(f,0,Math.round(CONFIG.duration*CONFIG.fps)-1)/CONFIG.fps);
 window.renderAt=t=>draw(clamp(t,0,CONFIG.duration));
 window.CONFIG=CONFIG;draw(0);window.ready=true;
 </script>
-</body>
-</html>
+</body></html>
