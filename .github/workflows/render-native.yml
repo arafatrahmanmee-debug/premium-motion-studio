@@ -1,0 +1,83 @@
+name: Render with Animation Skill Pack
+
+on:
+  workflow_dispatch:
+    inputs:
+      project:
+        description: HTML animation project path in the repository
+        required: true
+        default: projects/demo.html
+        type: string
+      voice:
+        description: Optional voiceover file path
+        required: false
+        default: ""
+        type: string
+      sfx:
+        description: Optional SFX WAV file path
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-render-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+
+      - name: Install browser automation
+        run: |
+          npm install --no-save playwright
+          npx playwright install chromium --with-deps
+
+      - name: Validate Skill Pack and project
+        run: node scripts/preflight.mjs "$PROJECT"
+        env:
+          PROJECT: ${{ inputs.project }}
+
+      - name: Run animation QA
+        run: node animation-styles/scripts/check.mjs "$PROJECT" --frames 12
+        env:
+          PROJECT: ${{ inputs.project }}
+
+      - name: Render MP4
+        shell: bash
+        env:
+          PROJECT: ${{ inputs.project }}
+          VOICE: ${{ inputs.voice }}
+          SFX: ${{ inputs.sfx }}
+        run: |
+          mkdir -p out
+          args=("$PROJECT" "out/render.mp4")
+          if [[ -n "$VOICE" ]]; then args+=(--voice "$VOICE"); fi
+          if [[ -n "$SFX" ]]; then args+=(--sfx "$SFX"); fi
+          node animation-styles/scripts/render.mjs "${args[@]}"
+
+      - name: Upload MP4 and QA contact sheet
+        uses: actions/upload-artifact@v4
+        with:
+          name: premium-motion-native-render
+          path: |
+            out/render.mp4
+            projects/demo-check/contact.png
+          if-no-files-found: warn
+          retention-days: 7
