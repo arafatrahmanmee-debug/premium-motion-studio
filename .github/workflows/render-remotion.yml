@@ -32,6 +32,10 @@ jobs:
         working-directory: remotion
         run: npm install
 
+      - name: Ensure browser runtime
+        working-directory: remotion
+        run: npx remotion browser ensure
+
       - name: Render sample composition
         working-directory: remotion
         run: npm run render:sample
