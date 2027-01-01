@@ -49,13 +49,19 @@ jobs:
           npm install --no-save playwright
           npx playwright install chromium --with-deps
 
+      - name: Extract supplied Skill Pack archive when present
+        run: |
+          if [[ -f animation-styles.zip ]]; then
+            unzip -oq animation-styles.zip -d .
+          fi
+
       - name: Validate Skill Pack and project
         run: node scripts/preflight.mjs "$PROJECT"
         env:
           PROJECT: ${{ inputs.project }}
 
       - name: Run animation QA
-        run: node animation-styles/scripts/check.mjs "$PROJECT" --frames 12
+        run: node animation-styles/scripts/check.mjs "$PROJECT" --frames 12 --out out/qa
         env:
           PROJECT: ${{ inputs.project }}
 
@@ -78,6 +84,6 @@ jobs:
           name: premium-motion-native-render
           path: |
             out/render.mp4
-            projects/demo-check/contact.png
+            out/qa/contact.png
           if-no-files-found: warn
           retention-days: 7
