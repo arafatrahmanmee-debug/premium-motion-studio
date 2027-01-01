@@ -1,0 +1,109 @@
+name: Premium Motion Studio Render
+
+on:
+  workflow_dispatch:
+    inputs:
+      project_file:
+        description: "HTML animation file inside the repository"
+        required: true
+        default: "projects/demo.html"
+        type: string
+      voice_file:
+        description: "Optional voiceover file path"
+        required: false
+        type: string
+      sfx_file:
+        description: "Optional SFX WAV file path"
+        required: false
+        type: string
+      quality_check:
+        description: "Run frame/error/determinism checks before rendering"
+        required: true
+        default: true
+        type: boolean
+      fast:
+        description: "Use faster, lower-quality encoding for draft previews"
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pms-render-${{ github.ref }}-${{ inputs.project_file }}
+  cancel-in-progress: false
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install system media tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+
+      - name: Install Node dependencies
+        run: npm ci
+
+      - name: Install headless Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Validate project and Skill renderer
+        env:
+          PROJECT_FILE: ${{ inputs.project_file }}
+        run: |
+          test -f "$PROJECT_FILE" || { echo "::error::Project HTML not found: $PROJECT_FILE"; exit 1; }
+          test -f skill/animation-styles/scripts/render.mjs || { echo "::error::Animation Skill Pack is missing. Add its contents under skill/animation-styles/."; exit 1; }
+          test -f skill/animation-styles/scripts/check.mjs || { echo "::error::Quality-check script is missing."; exit 1; }
+
+      - name: Run visual quality checks
+        if: inputs.quality_check
+        env:
+          PROJECT_FILE: ${{ inputs.project_file }}
+        run: node skill/animation-styles/scripts/check.mjs "$PROJECT_FILE" --frames 12
+
+      - name: Render H.264 MP4
+        env:
+          PROJECT_FILE: ${{ inputs.project_file }}
+          VOICE_FILE: ${{ inputs.voice_file }}
+          SFX_FILE: ${{ inputs.sfx_file }}
+          FAST_RENDER: ${{ inputs.fast }}
+        run: |
+          mkdir -p dist
+          args=("$PROJECT_FILE" "dist/final-render.mp4")
+          if [ -n "$VOICE_FILE" ]; then
+            test -f "$VOICE_FILE" || { echo "::error::Voice file not found: $VOICE_FILE"; exit 1; }
+            args+=(--voice "$VOICE_FILE")
+          fi
+          if [ -n "$SFX_FILE" ]; then
+            test -f "$SFX_FILE" || { echo "::error::SFX file not found: $SFX_FILE"; exit 1; }
+            args+=(--sfx "$SFX_FILE")
+          fi
+          if [ "$FAST_RENDER" = "true" ]; then args+=(--fast); fi
+          node skill/animation-styles/scripts/render.mjs "${args[@]}"
+
+      - name: Verify MP4 output
+        run: |
+          test -s dist/final-render.mp4
+          ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height,r_frame_rate,pix_fmt -of default=noprint_wrappers=1 dist/final-render.mp4
+          ffprobe -v error -show_entries format=duration,size -of default=noprint_wrappers=1 dist/final-render.mp4
+
+      - name: Upload rendered video
+        uses: actions/upload-artifact@v4
+        with:
+          name: premium-motion-studio-render
+          path: dist/final-render.mp4
+          if-no-files-found: error
+          retention-days: 7
