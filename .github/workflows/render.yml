@@ -46,8 +46,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: package-lock.json
 
       - name: Install system media tools
         run: |
@@ -69,11 +67,7 @@ jobs:
       - name: Validate project and Skill renderer
         env:
           PROJECT_FILE: ${{ inputs.project_file }}
-        run: |
-          test -f "$PROJECT_FILE" || { echo "::error::Project HTML not found: $PROJECT_FILE"; exit 1; }
-          if [ ! -f skill/animation-styles/scripts/render.mjs ]; then
-            echo "::warning::Full Animation Skill Pack is not present yet; using the lightweight HTML fallback renderer."
-          fi
+        run: node scripts/preflight.mjs "$PROJECT_FILE"
 
       - name: Run visual quality checks
         if: inputs.quality_check
