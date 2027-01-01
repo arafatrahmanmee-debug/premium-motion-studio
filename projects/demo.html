@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Premium Motion Studio — Demo</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#070a12}
+#stage{display:block;width:1080px;height:1920px}
+</style>
+</head>
+<body>
+<canvas id="stage" width="1080" height="1920"></canvas>
+<script>
+const CONFIG={width:1080,height:1920,fps:30,duration:8,background:"#070a12"};
+const canvas=document.getElementById("stage"),ctx=canvas.getContext("2d");
+const W=CONFIG.width,H=CONFIG.height;
+const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
+const smooth=v=>{v=clamp(v);return v*v*(3-2*v)};
+const easeOut=v=>1-Math.pow(1-clamp(v),3);
+const mix=(a,b,t)=>a+(b-a)*t;
+function roundedRect(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r)}
+function draw(t){
+  ctx.clearRect(0,0,W,H);
+  const bg=ctx.createLinearGradient(0,0,W,H);bg.addColorStop(0,"#080d1a");bg.addColorStop(.52,"#101a2c");bg.addColorStop(1,"#070912");
+  ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+  // Fine technical grid
+  ctx.save();ctx.globalAlpha=.12;ctx.strokeStyle="#91b7d9";ctx.lineWidth=1;
+  for(let x=40;x<W;x+=56){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke()}
+  for(let y=40;y<H;y+=56){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke()}
+  ctx.restore();
+  // Slow ambient light fields
+  for(let i=0;i<3;i++){
+    const x= W*(.2+i*.3)+Math.sin(t*.42+i*1.7)*75;
+    const y= H*(.24+i*.22)+Math.cos(t*.35+i)*65;
+    const g=ctx.createRadialGradient(x,y,0,x,y,390);
+    g.addColorStop(0,i===1?"rgba(68,133,255,.16)":"rgba(31,211,204,.10)");
+    g.addColorStop(1,"rgba(10,20,40,0)");
+    ctx.fillStyle=g;ctx.fillRect(x-400,y-400,800,800);
+  }
+  // Orbital rings and hero object
+  const p=easeOut(t/1.15),cx=W/2,cy=690;
+  ctx.save();ctx.translate(cx,cy);ctx.rotate(t*.11);
+  for(let i=0;i<4;i++){
+    ctx.beginPath();ctx.ellipse(0,0,250+i*48,105+i*32,t*.06+i*.4,0,Math.PI*2);
+    ctx.strokeStyle="rgba(116,190,255,"+(.22-i*.035)+")";ctx.lineWidth=2;ctx.stroke();
+  }
+  const glow=ctx.createRadialGradient(0,0,20,0,0,250);
+  glow.addColorStop(0,"rgba(70,225,222,.55)");glow.addColorStop(.38,"rgba(51,129,255,.22)");glow.addColorStop(1,"rgba(30,60,120,0)");
+  ctx.fillStyle=glow;ctx.beginPath();ctx.arc(0,0,250,0,Math.PI*2);ctx.fill();
+  const orb=ctx.createRadialGradient(-65,-90,10,0,0,180);
+  orb.addColorStop(0,"#e5ffff");orb.addColorStop(.18,"#8de5ef");orb.addColorStop(.55,"#3e85d8");orb.addColorStop(1,"#172b5c");
+  ctx.globalAlpha=p;ctx.fillStyle=orb;ctx.beginPath();ctx.arc(0,0,155*p,0,Math.PI*2);ctx.fill();
+  ctx.restore();
+  // Kinetic title
+  const titleIn=easeOut((t-.55)/1.05);
+  ctx.save();ctx.translate(0,(1-titleIn)*52);
+  ctx.globalAlpha=titleIn;
+  ctx.textAlign="center";ctx.textBaseline="middle";
+  ctx.fillStyle="#f5f8ff";ctx.font="800 88px Arial, sans-serif";
+  ctx.fillText("PREMIUM",W/2,1115);
+  ctx.fillStyle="#8de5ef";ctx.font="800 88px Arial, sans-serif";
+  ctx.fillText("MOTION STUDIO",W/2,1215);
+  ctx.restore();
+  // Divider draws on
+  const line=smooth((t-1.3)/.8);
+  const lg=ctx.createLinearGradient(180,0,900,0);lg.addColorStop(0,"rgba(91,151,255,0)");lg.addColorStop(.5,"#8de5ef");lg.addColorStop(1,"rgba(91,151,255,0)");
+  ctx.fillStyle=lg;ctx.fillRect(180,1300,720*line,3);
+  // Descriptor
+  const sub=easeOut((t-1.8)/.8);ctx.globalAlpha=sub;ctx.fillStyle="#b8c6d9";ctx.textAlign="center";ctx.font="500 28px Arial,sans-serif";
+  ctx.fillText("A FRAME-ACCURATE CREATIVE PIPELINE",W/2,1370);
+  ctx.globalAlpha=1;
+  // Animated timeline / frame markers
+  const baseY=1580,barW=680,startX=200;
+  ctx.fillStyle="rgba(255,255,255,.10)";roundedRect(startX,baseY,barW,8,4);ctx.fill();
+  ctx.fillStyle="#68dce4";roundedRect(startX,baseY,barW*clamp(t/CONFIG.duration),8,4);ctx.fill();
+  for(let i=0;i<=8;i++){const x=startX+barW*i/8;ctx.fillStyle=i/8<=t/8?"#9cebf0":"rgba(190,210,230,.35)";ctx.beginPath();ctx.arc(x,baseY+4,5,0,Math.PI*2);ctx.fill()}
+  ctx.fillStyle="#8e9cb2";ctx.font="500 20px Arial,sans-serif";ctx.textAlign="left";ctx.fillText("DESIGN",200,1645);ctx.textAlign="center";ctx.fillText("ANIMATE",540,1645);ctx.textAlign="right";ctx.fillText("RENDER",880,1645);
+  // Fine floating particles (deterministic)
+  for(let i=0;i<44;i++){
+    const x=(i*197+Math.sin(t*.55+i)*34)%W;
+    const y=(i*311-t*32+H*2)%H;
+    const a=.16+.28*(.5+.5*Math.sin(t*1.3+i));
+    ctx.fillStyle="rgba(168,224,255,"+a+")";ctx.beginPath();ctx.arc(x,y,1.5+(i%3)*.6,0,Math.PI*2);ctx.fill();
+  }
+  ctx.fillStyle="rgba(172,190,214,.55)";ctx.font="500 18px Arial,sans-serif";ctx.textAlign="center";
+  ctx.fillText("DEMO COMPOSITION  /  1080 × 1920  /  30 FPS",W/2,1810);
+}
+window.renderFrame=f=>draw(clamp(f,0,Math.round(CONFIG.duration*CONFIG.fps)-1)/CONFIG.fps);
+window.renderAt=t=>draw(clamp(t,0,CONFIG.duration));
+window.CONFIG=CONFIG;draw(0);window.ready=true;
+</script>
+</body>
+</html>
